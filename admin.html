@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title id="doc-title">ระบบหลังบ้าน (Admin) | รวมช่างนครพนม</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="min-h-screen flex flex-col bg-slate-100">
+
+  <!-- ==================== SECURE LOGIN GATE ==================== -->
+  <div id="admin-login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
+      <div class="bg-slate-900 text-white p-6 text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center mx-auto shadow-lg">
+          <i data-lucide="shield-lock" class="w-6 h-6"></i>
+        </div>
+        <h1 class="text-lg font-bold">เข้าสู่ระบบหลังบ้าน</h1>
+        <p class="text-xs text-slate-400">รวมช่างนครพนม — สำหรับ Owner และ Admin เท่านั้น</p>
+      </div>
+      <form id="admin-login-form" class="p-6 space-y-4" autocomplete="off">
+        <div id="login-error-box" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
+        <div id="login-lockout-box" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium"></div>
+        <div>
+          <label for="login-username" class="block text-xs font-semibold text-slate-700 mb-1.5">ชื่อผู้ใช้ (Username)</label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="login-username" type="text" required placeholder="กรอก Username (owner หรือ admin)" class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none tap-target" />
+          </div>
+        </div>
+        <div>
+          <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1.5">รหัสผ่าน (Password)</label>
+          <div class="relative">
+            <i data-lucide="key-round" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="login-password" type="password" required placeholder="กรอกรหัสผ่าน" class="w-full pl-9 pr-11 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none tap-target" />
+            <button type="button" id="btn-toggle-login-pw" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700" aria-label="แสดงหรือซ่อนรหัสผ่าน">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <button type="submit" id="btn-login-submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-md transition tap-target disabled:opacity-50 disabled:cursor-not-allowed">
+          เข้าสู่ระบบอย่างปลอดภัย
+        </button>
+        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+          <span>เข้ารหัส SHA-256 + ระบบล็อกเมื่อผิด 5 ครั้ง</span>
+          <a href="index.html" class="text-blue-600 hover:underline font-medium">← หน้าเว็บลูกค้า</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== AUTHENTICATED ADMIN SHELL ==================== -->
+  <div id="admin-app-shell" class="hidden flex-1 flex flex-col">
+  <!-- Standalone Admin Header Bar -->
+  <header class="bg-slate-900 text-slate-200 text-xs py-3 px-4 border-b border-slate-800 no-print">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <div class="font-semibold text-white text-sm">ระบบหลังบ้าน (Admin Backoffice) — รวมช่างนครพนม</div>
+          <div class="text-[11px] text-slate-400">ทุกการแก้ไขจะซิงค์ไปยังหน้าเว็บไซต์ลูกค้า (index.html) อัตโนมัติ</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="current-role-badge" class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold uppercase tracking-wide">
+          USER
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-semibold">
+          รอดำเนินการ: <span id="admin-order-badge">1</span> ออเดอร์
+        </span>
+        <button type="button" id="btn-reset-demo-data" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition">
+          รีเซ็ตค่าเริ่มต้น
+        </button>
+        <a href="index.html" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-blue-600 hover:bg-blue-500 text-white">
+          เปิดดูหน้าเว็บลูกค้า ↗
+        </a>
+        <button type="button" id="btn-admin-logout" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition">
+          ออกจากระบบ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== ADMIN BACKOFFICE VIEW ==================== -->
+  <div id="admin-view" class="flex-1 bg-slate-100">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <div class="flex flex-col lg:flex-row gap-6">
+
+        <!-- Admin Sidebar Navigation -->
+        <aside class="lg:w-64 shrink-0">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm sticky top-4">
+            <div class="px-3 py-2 mb-2 border-b border-slate-100">
+              <div class="font-bold text-slate-900 text-sm">Admin Backoffice</div>
+              <div class="text-xs text-slate-500">จัดการระบบครบทั้ง 10 ส่วน</div>
+            </div>
+            <nav id="admin-tabs" class="space-y-1 text-sm">
+              <button type="button" data-admin-tab="dashboard" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium bg-blue-50 text-blue-700 text-left">
+                <i data-lucide="bar-chart-3" class="w-4 h-4"></i><span>10. Dashboard & SEO</span>
+              </button>
+              <button type="button" data-admin-tab="site-settings" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-slate-700 hover:bg-slate-50 text-left">
+                <i data-lucide="settings" class="w-4 h-4"></i><span>0. ตั้งค่าเว็บ โลโก้ & ติดต่อ</span>
+              </button>
+              <button type="button" data-admin-tab="nav-hero" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-slate-700 hover:bg-slate-50 text-left">
+                <i data-lucide="layout-template" class="w-4 h-4"></i><span>1-2. เมนู & แบนเนอร์</span>
+              </button>
+              <button type="button" data-admin-tab="preview" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-slate-700 hover:bg-slate-50 text-left">
+                <i data-lucide="smartphone" class="w-4 h-4"></i><span>3. Preview หน้าจอ</span>
+              </button>
+              <button type="button" data-admin-tab="cms" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-slate-700 hover:bg-slate-50 text-left">
+                <i data-lucide="file-text" class="w-4 h-4"></i><span>4. บทความ (CMS)</span>
+              </button>
+              <button type="button" data-admin-tab="catalog" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-slate-700 hover:bg-slate-50 text-left">
+                <i data-lucide="package" class="w-4 h-4"></i><span>5. สินค้า & บริการช่าง</span>
+              </button>
+              <button type="button" data-admin-tab="orders" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-slate-700 hover:bg-slate-50 text-left">
+                <i data-lucide="receipt" class="w-4 h-4"></i><span>6. ออเดอร์ & สลิป</span>
+              </button>
+              <button type="button" data-admin-tab="inbox" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-slate-700 hover:bg-slate-50 text-left">
+                <i data-lucide="inbox" class="w-4 h-4"></i><span>7. ข้อความ & แจ้งเตือน</span>
+              </button>
+              <button type="button" data-admin-tab="members" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-slate-700 hover:bg-slate-50 text-left">
+                <i data-lucide="users" class="w-4 h-4"></i><span>8. สมาชิก & กลุ่มลูกค้า</span>
+              </button>
+              <button type="button" data-admin-tab="security" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium text-slate-700 hover:bg-slate-50 text-left">
+                <i data-lucide="shield" class="w-4 h-4"></i><span>9. ความเร็ว & สำรองข้อมูล</span>
+              </button>
+            </nav>
+          </div>
+        </aside>
+
+        <!-- Admin Main Content Area -->
+        <div class="flex-1 space-y-6">
+
+          <!-- Tab: 10. Dashboard & SEO -->
+          <div id="admin-tab-dashboard" class="admin-panel space-y-6">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="text-xs text-slate-500">ผู้เข้าชมเว็บไซต์เดือนนี้</div>
+                <div class="text-2xl font-bold text-slate-900 mt-1">18,420</div>
+                <div class="text-xs text-emerald-600 mt-1">+24.5% จากเดือนก่อน</div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="text-xs text-slate-500">ยอดจองบริการรวม</div>
+                <div class="text-2xl font-bold text-slate-900 mt-1" id="kpi-total-revenue">฿4,450</div>
+                <div class="text-xs text-blue-600 mt-1">อัปเดตแบบเรียลไทม์</div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="text-xs text-slate-500">บริการยอดนิยมอันดับ 1</div>
+                <div class="text-lg font-bold text-slate-900 mt-1">ล้างแอร์ติดผนัง</div>
+                <div class="text-xs text-amber-600 mt-1">42% ของออเดอร์ทั้งหมด</div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="text-xs text-slate-500">คะแนน SEO สุขภาพเว็บ</div>
+                <div class="text-2xl font-bold text-emerald-600 mt-1">96/100</div>
+                <div class="text-xs text-slate-500 mt-1">SSL + Mobile Friendly</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <h3 class="font-bold text-slate-900 text-sm mb-3">สถิติผู้เข้าชมและยอดจอง (7 วันล่าสุด)</h3>
+                <div class="relative h-64">
+                  <canvas id="chart-traffic"></canvas>
+                </div>
+              </div>
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <h3 class="font-bold text-slate-900 text-sm mb-3">สัดส่วนยอดจองแยกตามสายงานช่าง</h3>
+                <div class="relative h-64">
+                  <canvas id="chart-trades"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- SEO Editor -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="font-bold text-slate-900">ตั้งค่า SEO รายหน้า (Meta Title, Description & Keywords)</h3>
+                  <p class="text-xs text-slate-500">ปรับแต่งเพื่อให้ Google จัดอันดับคำค้นหาช่างไฟฟ้า ประปา แอร์ เชื่อม ได้ดีขึ้น</p>
+                </div>
+                <select id="seo-page-select" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50">
+                  <option value="home">หน้าแรก (/home)</option>
+                  <option value="electric">ช่างไฟฟ้า (/services/electrician)</option>
+                  <option value="plumbing">ช่างประปา (/services/plumber)</option>
+                  <option value="ac">ช่างแอร์ (/services/air-conditioner)</option>
+                  <option value="welding">ช่างเชื่อม (/services/welder)</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Meta Title</label>
+                    <input id="seo-title-input" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">URL Slug (อ่านง่ายเป็นมิตรกับ SEO)</label>
+                    <input id="seo-slug-input" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Meta Description</label>
+                    <textarea id="seo-desc-input" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Keywords (คั่นด้วยจุลภาค)</label>
+                    <input id="seo-kw-input" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  </div>
+                  <button type="button" id="btn-save-seo" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">บันทึกค่า SEO</button>
+                </div>
+                <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2">
+                  <div class="text-xs font-semibold text-slate-500 uppercase">ตัวอย่างการแสดงผลบน Google Search</div>
+                  <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-1">
+                    <div class="text-xs text-slate-600">https://changnakhonphanom.com<span id="seo-preview-slug">/home</span></div>
+                    <div id="seo-preview-title" class="text-blue-700 text-base font-medium hover:underline cursor-pointer">รวมช่างนครพนม...</div>
+                    <div id="seo-preview-desc" class="text-xs text-slate-600 leading-relaxed">...</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: 0. Global Site Settings, Logo & Contact Info -->
+          <div id="admin-tab-site-settings" class="admin-panel hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+              <div>
+                <h3 class="font-bold text-slate-900">0. ตั้งค่าข้อมูลเว็บไซต์ โลโก้ เบอร์โทร & ไอดี LINE</h3>
+                <p class="text-xs text-slate-500">ทุกการแก้ไขจะอัปเดตไปยังหน้าเว็บลูกค้า (index.html) ทันที รูปภาพจะถูกบีบอัดอัตโนมัติเพื่อให้เว็บโหลดเร็วและปลอดภัย</p>
+              </div>
+              <!-- Logo uploader -->
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center overflow-hidden shrink-0 shadow">
+                  <img id="adm-logo-preview" src="" alt="ตัวอย่างโลโก้" class="hidden w-full h-full object-cover" />
+                  <i id="adm-logo-icon-fallback" data-lucide="wrench" class="w-7 h-7"></i>
+                </div>
+                <div class="flex-1 space-y-2 w-full">
+                  <label class="block text-xs font-semibold text-slate-700">โลโก้หน้าเว็บ (อัปโหลดไฟล์ PNG/JPG/WebP หรือวาง URL)</label>
+                  <div class="flex flex-wrap gap-2">
+                    <input id="set-logo-file" type="file" accept="image/png,image/jpeg,image/webp" class="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:text-xs file:font-semibold hover:file:bg-blue-700" />
+                    <button type="button" id="btn-clear-logo" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-medium">ใช้ไอคอนเริ่มต้น</button>
+                  </div>
+                  <input id="set-logo-url" type="text" placeholder="หรือวางลิงก์รูปโลโก้ https://..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อเว็บไซต์ / แบรนด์</label>
+                  <input id="set-site-name" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">คำโปรยใต้โลโก้</label>
+                  <input id="set-site-subtitle" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">เบอร์โทรศัพท์ติดต่อ</label>
+                  <input id="set-phone" type="text" placeholder="เช่น 042-511-889" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">เวลาทำการโทรศัพท์</label>
+                  <input id="set-phone-hours" type="text" placeholder="เช่น ทุกวัน 07:00 - 22:00 น." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">ไอดี LINE OA</label>
+                  <input id="set-line-id" type="text" placeholder="เช่น @nkpchang" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">ข้อความประกอบ LINE</label>
+                  <input id="set-line-note" type="text" placeholder="เช่น ตอบไวตลอด 24 ชม." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อเพจ Facebook / Messenger</label>
+                  <input id="set-fb-name" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">หัวข้อย่อยส่วนติดต่อ</label>
+                  <input id="set-contact-eyebrow" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-medium text-slate-700 mb-1">หัวข้อหลักส่วนติดต่อ</label>
+                  <input id="set-contact-heading" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-medium text-slate-700 mb-1">คำอธิบายส่วนติดต่อ</label>
+                  <textarea id="set-contact-desc" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-medium text-slate-700 mb-1">ข้อความส่วนท้ายเว็บ (Footer)</label>
+                  <input id="set-footer-text" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+              </div>
+              <button type="button" id="btn-save-site-settings" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">บันทึกการตั้งค่าเว็บไซต์ทั้งหมด</button>
+            </div>
+          </div>
+
+          <!-- Tab: 1-2. Navigation Drag & Drop + Hero Banner Manager -->
+          <div id="admin-tab-nav-hero" class="admin-panel hidden space-y-6">
+            <!-- Req #1: Drag & Drop Menu -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="font-bold text-slate-900">1. จัดการเมนูนำทาง (ลากวาง Drag & Drop เพื่อเรียงลำดับ)</h3>
+                  <p class="text-xs text-slate-500">ลากแถวเพื่อสลับตำแหน่ง หรือเพิ่ม/ลบเมนูได้ทันทีโดยไม่ต้องเขียนโค้ด (แนะนำ 5-7 หัวข้อ)</p>
+                </div>
+                <div class="flex gap-2">
+                  <input id="new-nav-label" type="text" placeholder="ชื่อเมนูใหม่..." class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  <button type="button" id="btn-add-nav" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">+ เพิ่มเมนู</button>
+                </div>
+              </div>
+              <div id="admin-nav-list" class="space-y-2"></div>
+            </div>
+
+            <!-- Req #2: Hero Banner Manager -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-slate-900">2. จัดการแบนเนอร์หลัก (Hero Section & ตั้งเวลาเปิด-ปิด)</h3>
+                  <p class="text-xs text-slate-500">แก้ไขข้อความพาดหัว ปุ่ม CTA และตั้งช่วงเวลาโปรโมชัน</p>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer text-sm font-medium">
+                  <input id="hero-active-toggle" type="checkbox" class="w-4 h-4 accent-blue-600" checked />
+                  <span>เปิดแสดงผลแบนเนอร์</span>
+                </label>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">ข้อความพาดหัว (Headline)</label>
+                  <input id="admin-hero-title" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">ข้อความปุ่ม CTA</label>
+                  <input id="admin-hero-cta" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-medium text-slate-700 mb-1">คำอธิบายรอง (Subheadline)</label>
+                  <textarea id="admin-hero-subtitle" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">ลิงก์ปลายทางปุ่ม CTA</label>
+                  <select id="admin-hero-target" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                    <option value="sec-catalog">ไปยังหน้าบริการช่าง (#sec-catalog)</option>
+                    <option value="sec-contact">ไปยังแบบฟอร์มติดต่อ (#sec-contact)</option>
+                    <option value="sec-blog">ไปยังบทความดูแลบ้าน (#sec-blog)</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">วันเริ่มแสดงผล</label>
+                    <input id="admin-hero-start" type="date" value="2026-12-01" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">วันสิ้นสุดโปรโมชัน</label>
+                    <input id="admin-hero-end" type="date" value="2026-12-31" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  </div>
+                </div>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                  <img id="adm-hero-img-preview" src="assets/images/hero.jpg" alt="ตัวอย่างแบนเนอร์" class="w-40 h-24 object-cover rounded-xl border border-slate-200 bg-white shrink-0" />
+                  <div class="flex-1 space-y-2 w-full">
+                    <label class="block text-xs font-semibold text-slate-700">รูปภาพแบนเนอร์หลัก (อัปโหลดไฟล์หรือวาง URL)</label>
+                    <input id="admin-hero-file" type="file" accept="image/png,image/jpeg,image/webp" class="text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:text-xs file:font-semibold" />
+                    <input id="admin-hero-image-url" type="text" placeholder="assets/images/hero.jpg หรือ https://..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div class="md:col-span-3">
+                    <label class="block text-xs font-medium text-slate-700 mb-1">ข้อความป้ายรับประกัน (Badge บนสุด)</label>
+                    <input id="admin-hero-badge" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white" />
+                  </div>
+                  <div class="md:col-span-2">
+                    <label class="block text-xs font-medium text-slate-700 mb-1">ข้อความสถานะทีมช่างบนรูปภาพ</label>
+                    <input id="admin-hero-status" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">ป้ายโปรโมชันบนรูปภาพ</label>
+                    <input id="admin-hero-promo" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200">
+                  <div class="space-y-1">
+                    <label class="block text-[11px] font-semibold text-slate-600">สถิติช่อง 1 (ตัวเลข / คำอธิบาย)</label>
+                    <input id="admin-stat1-val" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+                    <input id="admin-stat1-lbl" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="block text-[11px] font-semibold text-slate-600">สถิติช่อง 2 (ตัวเลข / คำอธิบาย)</label>
+                    <input id="admin-stat2-val" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+                    <input id="admin-stat2-lbl" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+                  </div>
+                  <div class="space-y-1">
+                    <label class="block text-[11px] font-semibold text-slate-600">สถิติช่อง 3 (ตัวเลข / คำอธิบาย)</label>
+                    <input id="admin-stat3-val" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+                    <input id="admin-stat3-lbl" type="text" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+                  </div>
+                </div>
+              </div>
+              <button type="button" id="btn-save-hero" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">บันทึกแบนเนอร์และอัปเดตหน้าบ้าน</button>
+            </div>
+          </div>
+
+          <!-- Tab: 3. Responsive Preview -->
+          <div id="admin-tab-preview" class="admin-panel hidden space-y-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                  <h3 class="font-bold text-slate-900">3. โหมดแสดงตัวอย่างหน้าจอ (Responsive Preview)</h3>
+                  <p class="text-xs text-slate-500">ตรวจสอบขนาดตัวอักษร ปุ่มกด และการจัดวางก่อนเผยแพร่จริง</p>
+                </div>
+                <div class="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+                  <button type="button" data-preview-size="100%" class="preview-size-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white shadow text-blue-600">Desktop (100%)</button>
+                  <button type="button" data-preview-size="768px" class="preview-size-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">Tablet (768px)</button>
+                  <button type="button" data-preview-size="375px" class="preview-size-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">Mobile (375px)</button>
+                </div>
+              </div>
+              <div class="bg-slate-200 rounded-2xl p-4 flex justify-center overflow-x-auto">
+                <div id="preview-viewport-frame" class="bg-white rounded-xl shadow-lg border border-slate-300 overflow-hidden transition-all duration-300" style="width: 100%;">
+                  <div class="bg-slate-800 text-white px-4 py-2 text-xs flex items-center justify-between">
+                    <span class="font-semibold">รวมช่างนครพนม</span>
+                    <span id="preview-width-label">Desktop View</span>
+                  </div>
+                  <div class="p-4 space-y-4">
+                    <div class="rounded-xl bg-slate-900 text-white p-4">
+                      <div id="preview-hero-title" class="font-bold text-base">รวมช่างมืออาชีพ 4 สายงาน...</div>
+                      <div class="mt-2 inline-block px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-semibold" id="preview-hero-cta">จองช่างด่วนเลย</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                      <div class="p-3 rounded-lg bg-slate-50 border">⚡ ช่างไฟฟ้า</div>
+                      <div class="p-3 rounded-lg bg-slate-50 border">💧 ช่างประปา</div>
+                      <div class="p-3 rounded-lg bg-slate-50 border">❄️ ช่างแอร์</div>
+                      <div class="p-3 rounded-lg bg-slate-50 border">🔥 ช่างเชื่อม</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: 4. CMS & Blog -->
+          <div id="admin-tab-cms" class="admin-panel hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <h3 class="font-bold text-slate-900">4. เขียนบทความใหม่ (เครื่องมือคล้าย Word + ตั้งเวลาโพสต์)</h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">หัวข้อบทความ</label>
+                  <input id="cms-title" type="text" placeholder="เช่น 5 สัญญาณเตือนสายไฟเก่าที่ต้องรีบเปลี่ยน" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">หมวดหมู่</label>
+                    <select id="cms-cat" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                      <option value="ช่างไฟฟ้า">ช่างไฟฟ้า</option>
+                      <option value="ช่างประปา">ช่างประปา</option>
+                      <option value="ช่างแอร์">ช่างแอร์</option>
+                      <option value="ช่างเชื่อม">ช่างเชื่อม</option>
+                <option value="ช่างปูน">ช่างปูน</option>
+                <option value="ช่างไม้">ช่างไม้</option>
+                <option value="ช่างโครงหลังคา">ช่างโครงหลังคา</option>
+                <option value="พ่นปลวกกำจัดแมลง">พ่นปลวกกำจัดแมลง</option>
+                <option value="งานตัดต้นไม้">งานตัดต้นไม้</option>
+                <option value="ช่างทาสี">ช่างทาสี</option>
+                <option value="ช่างปูกระเบื้อง">ช่างปูกระเบื้อง</option>
+                <option value="ล้างเครื่องซักผ้า">ล้างเครื่องซักผ้า</option>
+                <option value="ล้างถังเก็บน้ำ">ล้างถังเก็บน้ำ</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">ตั้งเวลาเผยแพร่</label>
+                    <input id="cms-date" type="date" value="2026-12-13" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                  </div>
+                </div>
+              </div>
+              <!-- Rich Text Toolbar -->
+              <div class="border border-slate-200 rounded-xl overflow-hidden">
+                <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 flex flex-wrap gap-1.5">
+                  <button type="button" data-fmt="bold" class="px-2.5 py-1 rounded bg-white border border-slate-200 text-xs font-bold hover:bg-slate-100">B</button>
+                  <button type="button" data-fmt="italic" class="px-2.5 py-1 rounded bg-white border border-slate-200 text-xs italic hover:bg-slate-100">I</button>
+                  <button type="button" data-fmt="h3" class="px-2.5 py-1 rounded bg-white border border-slate-200 text-xs font-semibold hover:bg-slate-100">หัวข้อย่อย</button>
+                  <button type="button" data-fmt="ul" class="px-2.5 py-1 rounded bg-white border border-slate-200 text-xs hover:bg-slate-100">• รายการ</button>
+                  <button type="button" data-fmt="video" class="px-2.5 py-1 rounded bg-white border border-slate-200 text-xs hover:bg-slate-100">+ แทรกวิดีโอ</button>
+                </div>
+                <textarea id="cms-content" rows="4" placeholder="พิมพ์เนื้อหาบทความที่นี่..." class="w-full p-3 text-sm outline-none"></textarea>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                <img id="cms-img-preview" src="assets/images/elec.jpg" alt="ตัวอย่างรูปบทความ" class="w-24 h-16 object-cover rounded-lg border bg-white shrink-0" />
+                <div class="flex-1 space-y-1.5 w-full">
+                  <label class="block text-xs font-medium text-slate-700">รูปภาพประกอบบทความ (อัปโหลดไฟล์หรือวาง URL)</label>
+                  <input id="cms-img-file" type="file" accept="image/png,image/jpeg,image/webp" class="text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:text-xs" />
+                  <input id="cms-img-url" type="text" placeholder="เว้นว่างเพื่อใช้รูปตามหมวดหมู่ หรือวาง URL..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <input id="cms-edit-id" type="hidden" value="" />
+                <button type="button" id="btn-publish-article" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">เผยแพร่ / บันทึกบทความ</button>
+                <button type="button" id="btn-cancel-edit-article" class="hidden px-4 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-sm font-medium">ยกเลิกแก้ไข</button>
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-slate-900 mb-3">รายการบทความทั้งหมด</h3>
+              <div id="admin-blog-list" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- Tab: 5. Product / Service Catalog -->
+          <div id="admin-tab-catalog" class="admin-panel hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <h3 class="font-bold text-slate-900">5. เพิ่มบริการช่างใหม่ / จัดการสต็อกคิวและราคาโปรโมชัน</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <input id="svc-name" type="text" placeholder="ชื่อบริการ (เช่น ติดตั้งเบรกเกอร์กันดูด)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                <select id="svc-cat" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                  <option value="ช่างไฟฟ้า">ช่างไฟฟ้า</option>
+                  <option value="ช่างประปา">ช่างประปา</option>
+                  <option value="ช่างแอร์">ช่างแอร์</option>
+                  <option value="ช่างเชื่อม">ช่างเชื่อม</option>
+                <option value="ช่างปูน">ช่างปูน</option>
+                <option value="ช่างไม้">ช่างไม้</option>
+                <option value="ช่างโครงหลังคา">ช่างโครงหลังคา</option>
+                <option value="พ่นปลวกกำจัดแมลง">พ่นปลวกกำจัดแมลง</option>
+                <option value="งานตัดต้นไม้">งานตัดต้นไม้</option>
+                <option value="ช่างทาสี">ช่างทาสี</option>
+                <option value="ช่างปูกระเบื้อง">ช่างปูกระเบื้อง</option>
+                <option value="ล้างเครื่องซักผ้า">ล้างเครื่องซักผ้า</option>
+                <option value="ล้างถังเก็บน้ำ">ล้างถังเก็บน้ำ</option>
+                </select>
+                <input id="svc-variants" type="text" placeholder="ตัวเลือกย่อย (คั่นด้วย , เช่น 1 เฟส, 3 เฟส)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                <input id="svc-price" type="number" placeholder="ราคาปกติ (บาท)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                <input id="svc-promo" type="number" placeholder="ราคาโปรโมชัน (ถ้ามี)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                <input id="svc-stock" type="number" placeholder="คิวช่างว่าง (ทีม)" value="5" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <textarea id="svc-desc" rows="2" placeholder="รายละเอียดบริการ (แสดงเมื่อลูกค้ากดดูรายละเอียด)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                <img id="svc-img-preview" src="assets/images/elec.jpg" alt="ตัวอย่างรูปบริการ" class="w-24 h-16 object-cover rounded-lg border bg-white shrink-0" />
+                <div class="flex-1 space-y-1.5 w-full">
+                  <label class="block text-xs font-medium text-slate-700">รูปภาพบริการ (อัปโหลดไฟล์หรือวาง URL)</label>
+                  <input id="svc-img-file" type="file" accept="image/png,image/jpeg,image/webp" class="text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:text-xs" />
+                  <input id="svc-img-url" type="text" placeholder="เว้นว่างเพื่อใช้รูปตามหมวดหมู่ หรือวาง URL..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <input id="svc-edit-id" type="hidden" value="" />
+                <button type="button" id="btn-add-service" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">+ เพิ่ม / บันทึกบริการ</button>
+                <button type="button" id="btn-cancel-edit-service" class="hidden px-4 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-sm font-medium">ยกเลิกแก้ไข</button>
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+              <h3 class="font-bold text-slate-900 mb-3">รายการบริการทั้งหมด</h3>
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+                  <tr>
+                    <th class="p-3">บริการ</th>
+                    <th class="p-3">หมวด</th>
+                    <th class="p-3">ราคาปกติ / โปรฯ</th>
+                    <th class="p-3">คิวว่าง</th>
+                    <th class="p-3">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-services-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab: 6. Orders & Payment Slips -->
+          <div id="admin-tab-orders" class="admin-panel hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="font-bold text-slate-900">6. จัดการออเดอร์ ตรวจสลิป และพิมพ์ใบงานช่าง</h3>
+                  <p class="text-xs text-slate-500">อัปเดตสถานะแล้วหน้าโปรไฟล์ลูกค้าจะอัปเดตตามทันที</p>
+                </div>
+              </div>
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+                  <tr>
+                    <th class="p-3">รหัสออเดอร์</th>
+                    <th class="p-3">ลูกค้า / ที่อยู่</th>
+                    <th class="p-3">รายการบริการ</th>
+                    <th class="p-3">ยอดชำระ</th>
+                    <th class="p-3">สถานะ</th>
+                    <th class="p-3">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-orders-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab: 7. Inbox & Notifications -->
+          <div id="admin-tab-inbox" class="admin-panel hidden space-y-4">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="font-bold text-slate-900">7. ประวัติข้อความจากฟอร์มติดต่อหน้าเว็บ</h3>
+                  <p class="text-xs text-slate-500">เชื่อมต่อแจ้งเตือนอัตโนมัติไปยัง Line Notify / Email ของแอดมิน</p>
+                </div>
+                <div class="flex items-center gap-3 text-xs">
+                  <label class="inline-flex items-center gap-1.5"><input type="checkbox" checked class="accent-emerald-600" /> แจ้งเตือน Line แอดมิน</label>
+                  <label class="inline-flex items-center gap-1.5"><input type="checkbox" checked class="accent-blue-600" /> แจ้งเตือน Email</label>
+                </div>
+              </div>
+              <div id="admin-inbox-list" class="space-y-3"></div>
+            </div>
+          </div>
+
+          <!-- Tab: 8. Membership & Segments -->
+          <div id="admin-tab-members" class="admin-panel hidden space-y-4">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="font-bold text-slate-900">8. ฐานข้อมูลสมาชิก & แบ่งกลุ่มลูกค้า</h3>
+                  <p class="text-xs text-slate-500">ส่งโปรโมชันเฉพาะกลุ่ม (ลูกค้าประจำ / ลูกค้าใหม่)</p>
+                </div>
+                <div class="flex gap-2">
+                  <select id="admin-member-filter" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50">
+                    <option value="all">ทุกกลุ่มลูกค้า</option>
+                    <option value="ลูกค้าประจำ">ลูกค้าประจำ</option>
+                    <option value="ลูกค้าใหม่">ลูกค้าใหม่</option>
+                    <option value="VIP">VIP</option>
+                  </select>
+                  <button type="button" id="btn-send-segment-promo" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-semibold text-sm hover:bg-amber-400">ส่งคูปองให้กลุ่มนี้</button>
+                </div>
+              </div>
+              <div id="admin-members-list" class="divide-y divide-slate-100"></div>
+            </div>
+          </div>
+
+          <!-- Tab: 9. Speed, Image Compression, Backup & Activity Log -->
+          <div id="admin-tab-security" class="admin-panel hidden space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <h3 class="font-bold text-slate-900">9. ความเร็วเว็บไซต์ & การบีบอัดรูปภาพ</h3>
+                <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm">
+                  <span>บีบอัดรูปภาพอัตโนมัติ (WebP Optimization)</span>
+                  <input id="toggle-img-compress" type="checkbox" checked class="w-4 h-4 accent-blue-600" />
+                </label>
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 space-y-1">
+                  <div class="font-semibold">สถานะความปลอดภัย SSL / HTTPS: ปกติ (TLS 1.3)</div>
+                  <div>ลดขนาดไฟล์ภาพเฉลี่ย 68% ทำให้หน้าเว็บโหลดภายใน 1.4 วินาที</div>
+                </div>
+              </div>
+
+              <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-bold text-slate-900">ระบบสำรองข้อมูล (Auto Backup)</h3>
+                  <button type="button" id="btn-run-backup" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">สำรองข้อมูลทันที</button>
+                </div>
+                <div id="backup-list" class="space-y-2 text-xs"></div>
+              </div>
+            </div>
+
+            <!-- Account & Password Management (RBAC: Owner can manage all, Admin can change own password) -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-slate-900">จัดการรหัสผ่าน & บัญชีผู้ดูแลระบบ (Owner / Admin)</h3>
+                  <p class="text-xs text-slate-500">รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร และมีตัวพิมพ์ใหญ่ ตัวพิมพ์เล็ก และตัวเลข</p>
+                </div>
+                <span id="rbac-notice-badge" class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-semibold">สิทธิ์ตามบทบาท</span>
+              </div>
+              <div id="admin-accounts-list" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
+              <form id="change-password-form" class="grid grid-cols-1 md:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">บัญชีที่ต้องการเปลี่ยน</label>
+                  <select id="pw-target-user" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">รหัสผ่านปัจจุบันของคุณ</label>
+                  <input id="pw-current" type="password" required placeholder="ยืนยันรหัสผ่านเดิม" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1">รหัสผ่านใหม่</label>
+                  <input id="pw-new" type="password" required placeholder="เช่น NewPass@2026" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div class="flex items-end">
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">บันทึกรหัสผ่านใหม่</button>
+                </div>
+                <div id="pw-change-msg" class="hidden md:col-span-4 text-xs font-medium p-2.5 rounded-xl"></div>
+              </form>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-slate-900">บันทึกประวัติการทำงานของแอดมิน (Activity Log)</h3>
+              <div id="activity-log-list" class="space-y-2 text-xs max-h-64 overflow-y-auto"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Printable Job/Shipping Label Modal (Req #6 Admin) -->
+  <div id="label-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between no-print">
+        <h3 class="font-bold text-slate-900">ใบปะหน้างานช่าง / ใบสรุปคิว</h3>
+        <button type="button" id="btn-close-label" class="p-1.5 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="print-label-area" class="border-2 border-dashed border-slate-400 rounded-xl p-4 space-y-2 text-sm">
+        <div class="flex justify-between font-bold border-b pb-2">
+          <span>รวมช่างนครพนม (Nakhon Phanom ChangHub)</span>
+          <span id="lbl-order-id">ORD-1001</span>
+        </div>
+        <div><strong>ลูกค้า:</strong> <span id="lbl-customer"></span></div>
+        <div><strong>ที่อยู่หน้างาน:</strong> <span id="lbl-address"></span></div>
+        <div><strong>บริการ:</strong> <span id="lbl-items"></span></div>
+        <div><strong>การชำระเงิน:</strong> <span id="lbl-payment"></span></div>
+      </div>
+      <button type="button" id="btn-print-label" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold no-print">สั่งพิมพ์ใบปะหน้า</button>
+    </div>
+  </div>
+
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="hidden fixed top-16 right-4 z-[60] bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-sm flex items-center gap-2 max-w-sm">
+    <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0"></i>
+    <span id="toast-msg"></span>
+  </div>
+
+  </div><!-- /#admin-app-shell -->
+
+  <script src="js/data.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
